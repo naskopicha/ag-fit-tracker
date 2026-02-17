@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AG Fit Tracker</title>
+<style>
+body {font-family: Arial; background:#0f1115; color:white; margin:0; padding:15px;}
+h1,h2{margin:10px 0;}
+.card{background:#1c1f26; padding:15px; border-radius:12px; margin-bottom:15px;}
+input,select,button{padding:8px;margin:5px 0;border-radius:8px;border:none;}
+button{background:#4CAF50;color:white;font-weight:bold;}
+.small{font-size:14px;color:#aaa;}
+.progress{height:10px;background:#333;border-radius:5px;overflow:hidden;margin-bottom:10px;}
+.bar{height:10px;background:#4CAF50;}
+</style>
+</head>
+<body>
+
+<h1>💪 AG Fit Tracker</h1>
+
+<div class="card">
+<h2>📅 Днес</h2>
+<div>🔥 Калории: <span id="calories">0</span> / 3400</div>
+<div class="progress"><div id="calBar" class="bar" style="width:0%"></div></div>
+
+<div>🥩 Протеин: <span id="protein">0</span> / 160g</div>
+<div class="progress"><div id="proBar" class="bar" style="width:0%"></div></div>
+
+<button onclick="addFood()">➕ Добави храна</button>
+</div>
+
+<div class="card">
+<h2>⚖️ Тегло</h2>
+<input type="number" id="weightInput" placeholder="Въведи тегло (кг)">
+<button onclick="saveWeight()">Запази тегло</button>
+<div id="weightHistory" class="small"></div>
+</div>
+
+<div class="card">
+<h2>📊 Последни 7 дни</h2>
+<div id="weeklyStats"></div>
+</div>
+
+<div class="card">
+<h2>📁 Експорт</h2>
+<button onclick="exportCSV()">Експортирай CSV</button>
+</div>
+
+<script>
+let data = JSON.parse(localStorage.getItem("agData")) || {};
+let today = new Date().toISOString().split("T")[0];
+
+if(!data[today]){
+    data[today] = {cal:0, pro:0, weight:null};
+}
+
+function updateUI(){
+    document.getElementById("calories").innerText = data[today].cal;
+    document.getElementById("protein").innerText = data[today].pro;
+
+    document.getElementById("calBar").style.width =
+        Math.min((data[today].cal/3400)*100,100)+"%";
+
+    document.getElementById("proBar").style.width =
+        Math.min((data[today].pro/160)*100,100)+"%";
+
+    let weightText="";
+    for(let d in data){
+        if(data[d].weight){
+            weightText += d+" → "+data[d].weight+" кг<br>";
+        }
+    }
+    document.getElementById("weightHistory").innerHTML = weightText;
+
+    updateWeekly();
+}
+
+function addFood(){
+    let cal = parseInt(prompt("Калории:"));
+    let pro = parseInt(prompt("Протеин (г):"));
+
+    if(!isNaN(cal)) data[today].cal += cal;
+    if(!isNaN(pro)) data[today].pro += pro;
+
+    save();
+}
+
+function saveWeight(){
+    let w = parseFloat(document.getElementById("weightInput").value);
+    if(!isNaN(w)){
+        data[today].weight = w;
+        save();
+    }
+}
+
+function updateWeekly(){
+    let days = Object.keys(data).slice(-7);
+    let totalCal=0,totalPro=0,count=0;
+
+    days.forEach(d=>{
+        totalCal+=data[d].cal;
+        totalPro+=data[d].pro;
+        count++;
+    });
+
+    if(count>0){
+        document.getElementById("weeklyStats").innerHTML =
+        "Средни калории: "+Math.round(totalCal/count)+"<br>"+
+        "Среден протеин: "+Math.round(totalPro/count)+"g";
+    }
+}
+
+function exportCSV(){
+    let csv="Дата,Калории,Протеин,Тегло\n";
+    for(let d in data){
+        csv+=d+","+data[d].cal+","+data[d].pro+","+(data[d].weight||"")+"\n";
+    }
+
+    let blob = new Blob([csv], {type: "text/csv"});
+    let url = URL.createObjectURL(blob);
+    let a = document.createElement("a");
+    a.href=url;
+    a.download="AG_Fit_Data.csv";
+    a.click();
+}
+
+function save(){
+    localStorage.setItem("agData", JSON.stringify(data));
+    updateUI();
+}
+
+updateUI();
+
+if(Notification.permission !== "granted"){
+    Notification.requestPermission();
+}
+
+setInterval(()=>{
+    let now = new Date();
+    if(now.getHours()==21 && now.getMinutes()==0){
+        new Notification("⚖️ AG, време е да въведеш теглото си 💪");
+    }
+},60000);
+
+</script>
+
+</body>
+</html>
